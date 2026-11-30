@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { Departamento, MembroDepartamento, Membro } from '@/types'
 import { useToast } from '@/components/ui/use-toast'
@@ -12,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from '@/components/ui/dialog'
-import { Loader2, Plus, Pencil, Trash2, Building2, Users, ChevronDown, ChevronUp } from 'lucide-react'
+import { Loader2, Plus, Pencil, Trash2, Building2, Users, ChevronDown, ChevronUp, X } from 'lucide-react'
 import { getDeptColor, getDeptBadgeStyle, getCargoStyle, CARGOS_DEPARTAMENTO } from '@/lib/constants'
 
 export default function DepartamentosPage() {
@@ -47,19 +48,25 @@ export default function DepartamentosPage() {
   } | null>(null)
   const [savingEditCargo, setSavingEditCargo] = useState(false)
 
+  // Vindo do card da congregação (?congregacao=ID): mostra só os departamentos dela
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const congDaUrl = !filtroCongregacao && searchParams.get('congregacao') ? Number(searchParams.get('congregacao')) : null
+  const congFiltro = filtroCongregacao ?? congDaUrl
+
   const loadDepartamentos = useCallback(async () => {
     if (!token) return
     setLoading(true)
     try {
       const params = new URLSearchParams()
-      if (filtroCongregacao) params.set('congregacao', String(filtroCongregacao))
+      if (congFiltro) params.set('congregacao', String(congFiltro))
       const url = `/api/departamentos${params.toString() ? `?${params}` : ''}`
       const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
       if (res.ok) setDepartamentos(await res.json())
     } finally {
       setLoading(false)
     }
-  }, [token, filtroCongregacao])
+  }, [token, congFiltro])
 
   useEffect(() => { loadDepartamentos() }, [loadDepartamentos])
 
@@ -229,6 +236,17 @@ export default function DepartamentosPage() {
             Departamentos
           </h1>
           <p className="text-muted-foreground text-sm">{departamentos.length} departamento{departamentos.length !== 1 ? 's' : ''}</p>
+          {congDaUrl && (
+            <button
+              type="button"
+              onClick={() => router.replace('/departamentos')}
+              className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs text-primary hover:bg-primary/15 transition-colors"
+              title="Mostrar departamentos de todas as congregações"
+            >
+              Só de {congregacoes.find(c => c.id === congDaUrl)?.nome ?? 'uma congregação'}
+              <X className="h-3 w-3" />
+            </button>
+          )}
         </div>
         {podeEditar && (
           <Button onClick={openNewDept}>

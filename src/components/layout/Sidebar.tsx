@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import {
   LayoutDashboard, Users, Building2, UserCog, Cake, DoorOpen,
-  Menu, X, Church, LogOut, Shield, Loader2, Lock, Filter, ChevronRight, Link2,
+  Menu, X, Church, LogOut, Shield, Loader2, Lock, Filter, ChevronRight,
   CalendarCheck, TrendingUp, HandCoins, HelpCircle,
 } from 'lucide-react'
 
@@ -37,7 +37,6 @@ const menuItems: MenuItem[] = [
 
 const adminItems = [
   { title: 'Usuários',          icon: UserCog,       href: '/usuarios' },
-  { title: 'Cadastro Público',  icon: Link2,         href: '/formulario-publico' },
 ]
 
 export function Sidebar() {
@@ -163,6 +162,10 @@ export function Sidebar() {
                 .filter(item => {
                   if (item.estritas) return isAdmin || item.estritas.some(k => permissoes[k] === true)
                   // Aniversariantes também abriga a aba "Completar datas" (antiga Lista de Aniversários)
+                  // Congregações também abriga o formulário público (antiga tela Cadastro Público)
+                  if (item.href === '/congregacoes') {
+                    return temPermissao(item.permissao) || permissoes.cadastro_publico === true
+                  }
                   if (item.href === '/aniversariantes') {
                     return temPermissao(item.permissao) || permissoes.registros_ver === true || permissoes.registros_editar === true
                   }
@@ -191,12 +194,8 @@ export function Sidebar() {
 
               {(() => {
                 const podeUsuarios = isAdmin || permissoes.usuarios_gerenciar === true
-                const podeCadastroPublico = isAdmin || permissoes.cadastro_publico === true
-                if (!podeUsuarios && !podeCadastroPublico) return null
-                const itensAdmin = adminItems.filter(item => {
-                  if (item.href === '/formulario-publico') return podeCadastroPublico
-                  return podeUsuarios
-                })
+                if (!podeUsuarios) return null
+                const itensAdmin = adminItems
                 return (
                   <>
                     <div className="pt-4 pb-1 px-1">

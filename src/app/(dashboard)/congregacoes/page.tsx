@@ -11,16 +11,19 @@ import { Badge } from '@/components/ui/badge'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
-import { Loader2, Plus, Pencil, Trash2, Church, Users, ChevronDown, ChevronUp, MapPin, MessageCircle, Clock, X, Cake } from 'lucide-react'
+import { Loader2, Plus, Pencil, Trash2, Church, Users, ChevronDown, ChevronUp, MapPin, MessageCircle, Clock, X, Cake, Link2, Building2 } from 'lucide-react'
+import Link from 'next/link'
 import { calcularIdade } from '@/lib/utils'
 import { getCargoStyle, DIAS_SEMANA } from '@/lib/constants'
 import type { Culto } from '@/types'
 import { FaixasModal, type AlvoFaixas } from '@/components/congregacoes/FaixasModal'
+import { FormularioPublicoModal, type AlvoFormulario } from '@/components/congregacoes/FormularioPublicoModal'
 
 type Congregacao = {
   id: number
   nome: string
   nome_oficial?: string | null
+  slug?: string | null
   cultos?: Culto[]
   cidade?: string
   estado?: string
@@ -90,9 +93,15 @@ function NovoCulto({ onAdd }: { onAdd: (c: Culto) => void }) {
 }
 
 export default function CongregacoesPage() {
-  const { token, isAdmin, permissoes } = useAuth()
+  const { token, isAdmin, permissoes, temPermissao } = useAuth()
   const podeFaixas = isAdmin || permissoes.faixas_editar === true
   const [faixasAlvo, setFaixasAlvo] = useState<AlvoFaixas | null>(null)
+  // Formulário público (antiga tela "Cadastro Público") — mesma regra da API
+  const podeFormulario = temPermissao('cadastro_publico')
+  const [formularioAlvo, setFormularioAlvo] = useState<AlvoFormulario | null>(null)
+  // Quantos departamentos cada congregação tem (link para a tela Departamentos)
+  const podeVerDepartamentos = temPermissao('departamentos_ver')
+  const [deptsPorCong, setDeptsPorCong] = useState<Record<number, number>>({})
   const { toast } = useToast()
   const [congregacoes, setCongregacoes] = useState<Congregacao[]>([])
   const [loading, setLoading] = useState(true)
@@ -126,6 +135,18 @@ export default function CongregacoesPage() {
   }, [token])
 
   useEffect(() => { loadCongregacoes() }, [loadCongregacoes])
+
+  useEffect(() => {
+    if (!token || !podeVerDepartamentos) return
+    fetch('/api/departamentos', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.ok ? r.json() : [])
+      .then((depts: { congregacao_id?: number | null }[]) => {
+        const cont: Record<number, number> = {}
+        for (const d of depts || []) if (d.congregacao_id) cont[d.congregacao_id] = (cont[d.congregacao_id] || 0) + 1
+        setDeptsPorCong(cont)
+      })
+      .catch(() => {})
+  }, [token, podeVerDepartamentos])
 
   const toggleExpand = async (id: number) => {
     if (expandedId === id) { setExpandedId(null); return }
@@ -233,7 +254,7 @@ export default function CongregacoesPage() {
             Congregações
           </h1>
           <p className="text-muted-foreground text-sm">
-            {congregacoes.length} congregação{congregacoes.length !== 1 ? 'ões' : ''}
+            {congregacoes.length} {congregacoes.length !== 1 ? 'congregações' : 'congregação'}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -296,15 +317,35 @@ export default function CongregacoesPage() {
                           {[c.cidade, c.estado].filter(Boolean).join(', ')}
                         </p>
                       )}
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Users className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Users className="h-3 w-3" />
                           {c.total_membros} membro{c.total_membros !== 1 ? 's' : ''}
                         </span>
+                        {podeVerDepartamentos && (() => {
+                          const n = deptsPorCong[c.id] || 0
+                          return (
+                            <Link
+                              href={`/departamentos?congregacao=${c.id}`}
+                              onClick={e => e.stopPropagation()}
+                              className="flex items-center gap-1 text-xs text-primary hover:underline"
+                              title={`Ver os departamentos de ${c.nome}`}
+                            >
+                              <Building2 className="h-3 w-3" />
+                              {n} departamento{n !== 1 ? 's' : ''}
+                            </Link>
+                          )
+                        })()}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
+                      {podeFormulario && (
+                        <Button variant="ghost" size="icon" className="h-8 w-8" title="Formulário público (link de cadastro)"
+                          onClick={e => { e.stopPropagation(); setFormularioAlvo({ id: c.id, nome: c.nome, slug: c.slug }) }}>
+                          <Link2 className="h-4 w-4" />
+                        </Button>
+                      )}
                       {podeFaixas && (
                         <Button variant="ghost" size="icon" className="h-8 w-8" title="Faixas etárias"
                           onClick={e => { e.stopPropagation(); setFaixasAlvo({ id: c.id, nome: c.nome }) }}>
@@ -380,6 +421,12 @@ export default function CongregacoesPage() {
           })}
         </div>
       )}
+
+      <FormularioPublicoModal
+        alvo={formularioAlvo}
+        token={token}
+        onClose={() => setFormularioAlvo(null)}
+      />
 
       <FaixasModal
         alvo={faixasAlvo}
