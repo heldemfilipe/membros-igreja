@@ -311,8 +311,11 @@ export const TOPICOS_AJUDA: TopicoAjuda[] = [
 ]
 
 /** Encontra o tópico da tela atual (para o botão "?" flutuante). */
-export function topicoDaRota(pathname: string): string | null {
+export function topicoDaRota(pathname: string, search = ''): string | null {
   if (/^\/membros\/(novo|\d+\/editar)/.test(pathname)) return 'cadastro-membro'
+  if (pathname.startsWith('/aniversariantes') && new URLSearchParams(search).get('aba') === 'completar') {
+    return 'lista-aniversarios'
+  }
   let melhor: { id: string; len: number } | null = null
   for (const t of TOPICOS_AJUDA) {
     for (const r of t.rotas ?? []) {

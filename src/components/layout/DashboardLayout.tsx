@@ -50,6 +50,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       {pathname !== '/ajuda' && (
         <Link
           href={topicoAjuda ? `/ajuda#${topicoAjuda}` : '/ajuda'}
+          onClick={e => {
+            // Considera também a aba aberta (?aba=...), que o pathname não mostra
+            const id = topicoDaRota(pathname, window.location.search)
+            if (id !== topicoAjuda) {
+              e.preventDefault()
+              router.push(id ? `/ajuda#${id}` : '/ajuda')
+            }
+          }}
           title="Ajuda desta tela"
           aria-label="Ajuda desta tela"
           className="fixed bottom-4 right-4 z-30 h-10 w-10 rounded-full border bg-card/90 backdrop-blur shadow-md flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/50 transition-colors print:hidden"

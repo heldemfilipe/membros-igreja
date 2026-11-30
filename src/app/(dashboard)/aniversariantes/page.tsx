@@ -293,6 +293,13 @@ export default function AniversariantesPage() {
   // Ao ir para "Completar datas", já abre no mesmo tipo de data que estava vendo.
   const [ultimaData, setUltimaData] = useState<'nascimento' | 'casamento'>('nascimento')
   useEffect(() => { if (aba !== 'completar') setUltimaData(aba) }, [aba])
+  // Mantém a aba no endereço (?aba=...) — a ajuda "?" e os links usam isso
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('aba') === aba) return
+    url.searchParams.set('aba', aba)
+    window.history.replaceState(window.history.state, '', url)
+  }, [aba])
   const [mes, setMes] = useState(new Date().getMonth() + 1)
 
   const [aniversariantes, setAniversariantes] = useState<AniversarianteItem[]>([])
