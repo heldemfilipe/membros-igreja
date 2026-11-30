@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import {
   LayoutDashboard, Users, Building2, UserCog, Cake, DoorOpen,
-  Menu, X, Church, LogOut, Shield, Loader2, Lock, Filter, ClipboardList, ChevronRight, Link2,
+  Menu, X, Church, LogOut, Shield, Loader2, Lock, Filter, ChevronRight, Link2,
   CalendarCheck, TrendingUp, HandCoins, HelpCircle,
 } from 'lucide-react'
 
@@ -37,7 +37,6 @@ const menuItems: MenuItem[] = [
 
 const adminItems = [
   { title: 'Usuários',          icon: UserCog,       href: '/usuarios' },
-  { title: 'Lista Aniversários', icon: ClipboardList, href: '/membros/registros' },
   { title: 'Cadastro Público',  icon: Link2,         href: '/formulario-publico' },
 ]
 
@@ -161,9 +160,14 @@ export function Sidebar() {
           ) : (
             <>
               {menuItems
-                .filter(item => item.estritas
-                  ? isAdmin || item.estritas.some(k => permissoes[k] === true)
-                  : temPermissao(item.permissao))
+                .filter(item => {
+                  if (item.estritas) return isAdmin || item.estritas.some(k => permissoes[k] === true)
+                  // Aniversariantes também abriga a aba "Completar datas" (antiga Lista de Aniversários)
+                  if (item.href === '/aniversariantes') {
+                    return temPermissao(item.permissao) || permissoes.registros_ver === true || permissoes.registros_editar === true
+                  }
+                  return temPermissao(item.permissao)
+                })
                 .map((item) => {
                   const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
                   const Icon = item.icon
@@ -187,11 +191,9 @@ export function Sidebar() {
 
               {(() => {
                 const podeUsuarios = isAdmin || permissoes.usuarios_gerenciar === true
-                const podeRegistros = isAdmin || temPermissao('registros_ver') || temPermissao('registros_editar')
                 const podeCadastroPublico = isAdmin || permissoes.cadastro_publico === true
-                if (!podeUsuarios && !podeRegistros && !podeCadastroPublico) return null
+                if (!podeUsuarios && !podeCadastroPublico) return null
                 const itensAdmin = adminItems.filter(item => {
-                  if (item.href === '/membros/registros') return podeRegistros
                   if (item.href === '/formulario-publico') return podeCadastroPublico
                   return podeUsuarios
                 })

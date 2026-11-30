@@ -10,6 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Loader2, Phone, Church, CalendarDays, Download, ChevronDown, ChevronUp } from 'lucide-react'
 import { idadeFara, getDiaDoMes, cn } from '@/lib/utils'
 import { getCargoStyle, getBoda, TIPO_STYLE, TIPO_STYLE_CASAMENTO } from '@/lib/constants'
+import { CompletarDatas, podeVerCompletarDatas } from '@/components/aniversariantes/CompletarDatas'
+
+type AbaAniv = 'nascimento' | 'casamento' | 'completar'
 
 const MESES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -276,10 +279,20 @@ function ExportPanel({ token }: { token: string | null }) {
 // ─── Página ───────────────────────────────────────────────────────────────────
 export default function AniversariantesPage() {
   const searchParams = useSearchParams()
-  const { token, filtroCongregacao } = useAuth()
-  const [aba, setAba] = useState<'nascimento' | 'casamento'>(
-    searchParams.get('aba') === 'casamento' ? 'casamento' : 'nascimento'
-  )
+  const { token, filtroCongregacao, isAdmin, permissoes, temPermissao } = useAuth()
+  const podeCompletar = podeVerCompletarDatas(isAdmin, permissoes)
+  const podeVerAniversarios = temPermissao('aniversariantes_ver')
+  const [abaEscolhida, setAba] = useState<AbaAniv>(() => {
+    const q = searchParams.get('aba')
+    return q === 'casamento' || q === 'completar' ? q : 'nascimento'
+  })
+  // Quem só tem acesso à aba "Completar datas" cai direto nela.
+  const aba: AbaAniv = !podeVerAniversarios && podeCompletar
+    ? 'completar'
+    : abaEscolhida === 'completar' && !podeCompletar ? 'nascimento' : abaEscolhida
+  // Ao ir para "Completar datas", já abre no mesmo tipo de data que estava vendo.
+  const [ultimaData, setUltimaData] = useState<'nascimento' | 'casamento'>('nascimento')
+  useEffect(() => { if (aba !== 'completar') setUltimaData(aba) }, [aba])
   const [mes, setMes] = useState(new Date().getMonth() + 1)
 
   const [aniversariantes, setAniversariantes] = useState<AniversarianteItem[]>([])
@@ -316,14 +329,24 @@ export default function AniversariantesPage() {
     }
   }, [token, mes, filtroCongregacao])
 
-  useEffect(() => { loadNascimento() }, [loadNascimento])
+  useEffect(() => { if (aba === 'nascimento') loadNascimento() }, [aba, loadNascimento])
   useEffect(() => { if (aba === 'casamento') loadCasamento() }, [aba, loadCasamento])
 
   const loading = aba === 'nascimento' ? loadingNasc : loadingCas
   const total = aba === 'nascimento' ? aniversariantes.length : anivCasamento.length
-  const totalLabel = aba === 'nascimento'
-    ? `${total} aniversariante${total !== 1 ? 's' : ''} em ${MESES[mes - 1]}`
-    : `${total} aniversário${total !== 1 ? 's' : ''} de casamento em ${MESES[mes - 1]}`
+  const totalLabel = aba === 'completar'
+    ? 'Quem ainda está sem data de nascimento ou de casamento'
+    : aba === 'nascimento'
+      ? `${total} aniversariante${total !== 1 ? 's' : ''} em ${MESES[mes - 1]}`
+      : `${total} aniversário${total !== 1 ? 's' : ''} de casamento em ${MESES[mes - 1]}`
+
+  const classeAba = (ativa: boolean, primeira = false) => cn(
+    'flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap',
+    !primeira && 'border-l border-border',
+    ativa
+      ? 'bg-primary text-primary-foreground'
+      : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
+  )
 
   return (
     <div className="space-y-5">
@@ -331,43 +354,40 @@ export default function AniversariantesPage() {
       <div>
         <div className="flex items-start justify-between gap-3 mb-0.5">
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            {aba === 'nascimento' ? '🎂' : '💍'}
+            {aba === 'nascimento' ? '🎂' : aba === 'casamento' ? '💍' : '📋'}
             Aniversariantes
           </h1>
-          <ExportPanel token={token} />
+          {podeVerAniversarios && aba !== 'completar' && <ExportPanel token={token} />}
         </div>
         <p className="text-sm text-muted-foreground mb-3">
-          {loading ? '...' : totalLabel}
+          {loading && aba !== 'completar' ? '...' : totalLabel}
         </p>
 
         {/* Tabs + Mês */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex rounded-lg border border-border overflow-hidden shrink-0">
-            <button
-              onClick={() => setAba('nascimento')}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors',
-                aba === 'nascimento'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
-              )}
-            >
-              🎂 Nascimento
-            </button>
-            <button
-              onClick={() => setAba('casamento')}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors border-l border-border',
-                aba === 'casamento'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
-              )}
-            >
-              💍 Casamento
-            </button>
+          <div className="flex rounded-lg border border-border overflow-x-auto shrink-0 max-w-full">
+            {podeVerAniversarios && (
+              <>
+                <button onClick={() => setAba('nascimento')} className={classeAba(aba === 'nascimento', true)}>
+                  🎂 Nascimento
+                </button>
+                <button onClick={() => setAba('casamento')} className={classeAba(aba === 'casamento')}>
+                  💍 Casamento
+                </button>
+              </>
+            )}
+            {podeCompletar && (
+              <button
+                onClick={() => setAba('completar')}
+                className={classeAba(aba === 'completar', !podeVerAniversarios)}
+                title="Membros sem data de nascimento ou de casamento"
+              >
+                📋 Completar datas
+              </button>
+            )}
           </div>
 
-          <select
+          {aba !== 'completar' && <select
             value={mes}
             onChange={e => setMes(Number(e.target.value))}
             className="h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring flex-1 min-w-[110px]"
@@ -375,12 +395,14 @@ export default function AniversariantesPage() {
             {MESES.map((m, i) => (
               <option key={i} value={i + 1}>{m}</option>
             ))}
-          </select>
+          </select>}
         </div>
       </div>
 
       {/* Lista */}
-      {loading ? (
+      {aba === 'completar' ? (
+        <CompletarDatas key={ultimaData} abaInicial={ultimaData} />
+      ) : loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>

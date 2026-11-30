@@ -213,6 +213,7 @@ export const TOPICOS_AJUDA: TopicoAjuda[] = [
     ],
     dicas: [
       { texto: 'Faltando gente? Confira se a data de nascimento ou de casamento está cadastrada (selo ⚠ na tela Membros).' },
+      { texto: 'Na aba "📋 Completar datas" você preenche rapidamente as datas que faltam.', se: a => a.isAdmin || a.permissoes.registros_ver === true || a.permissoes.registros_editar === true },
     ],
   },
   {
@@ -247,16 +248,17 @@ export const TOPICOS_AJUDA: TopicoAjuda[] = [
   },
   {
     id: 'lista-aniversarios',
-    titulo: 'Lista de Aniversários (completar datas)',
+    titulo: 'Completar datas de aniversário',
     icone: 'ClipboardList',
-    href: '/membros/registros',
-    rotas: ['/membros/registros'],
-    resumo: 'Planilha rápida para completar as datas de nascimento e de casamento.',
-    visivel: a => a.isAdmin || a.temPermissao('registros_ver') || a.temPermissao('registros_editar'),
+    href: '/aniversariantes?aba=completar',
+    resumo: 'Lista rápida para completar as datas de nascimento e de casamento.',
+    visivel: a => a.isAdmin || a.permissoes.registros_ver === true || a.permissoes.registros_editar === true,
     passos: [
+      { texto: 'Abra Aniversariantes no menu e clique na aba "📋 Completar datas".' },
+      { texto: 'Escolha se quer completar a data de nascimento ou a de casamento.' },
       { texto: 'A barra de progresso mostra quantas pessoas já têm a data cadastrada.' },
-      { texto: 'Busque a pessoa e veja quem ainda está sem data.' },
-      { texto: 'Clique na data (ou em "sem data") para digitar e salvar na hora, sem abrir a ficha inteira.', se: perm('registros_editar') },
+      { texto: 'Clique em "Sem data" para listar só quem falta, ou busque a pessoa pelo nome.' },
+      { texto: 'Clique no lápis ✏ ao lado da data, digite e confirme no ✓ (ou Enter). Salva na hora, sem abrir a ficha inteira.', se: a => a.isAdmin || a.permissoes.registros_editar === true },
     ],
   },
   {
