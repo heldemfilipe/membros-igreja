@@ -6,7 +6,7 @@ export type PendenciaKey = 'cpf' | 'nascimento' | 'casamento'
 export const PENDENCIA_LABEL: Record<PendenciaKey, string> = {
   cpf: 'CPF',
   nascimento: 'Nascimento',
-  casamento: 'Casamento',
+  casamento: 'Data casamento',
 }
 
 const ESTADOS_CASADO = ['Casado(a)', 'União Estável']
