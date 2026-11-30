@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import {
   LayoutDashboard, Users, Building2, UserCog, Cake, DoorOpen,
   Menu, X, Church, LogOut, Shield, Loader2, Lock, Filter, ClipboardList, ChevronRight, Link2,
-  CalendarCheck, TrendingUp, HandCoins,
+  CalendarCheck, TrendingUp, HandCoins, HelpCircle,
 } from 'lucide-react'
 
 import { useEffect, useState } from 'react'
@@ -231,6 +231,21 @@ export function Sidebar() {
 
         {/* Footer — bloco de conta do usuário */}
         <div className="px-3 py-3 border-t border-border space-y-1 shrink-0">
+          {!loading && (
+            <Link
+              href="/ajuda"
+              onClick={() => setIsOpen(false)}
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                pathname === '/ajuda'
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              )}
+            >
+              <HelpCircle className="h-4 w-4 shrink-0" />
+              <span>Ajuda</span>
+            </Link>
+          )}
           {user && (
             <div className="flex items-center gap-1">
               <Link
