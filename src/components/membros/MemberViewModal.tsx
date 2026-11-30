@@ -11,7 +11,11 @@ import { Label } from '@/components/ui/label'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
-import { Phone, MapPin, Calendar, Pencil, Mail, CalendarDays, Plus, Loader2, Users, BookOpen, Heart } from 'lucide-react'
+import {
+  Phone, MapPin, Calendar, Pencil, Mail, CalendarDays, Plus, Loader2, Users, BookOpen, Heart,
+  Eye, EyeOff, Contact, AlertTriangle, UserCheck,
+} from 'lucide-react'
+import { pendenciasCadastro, PENDENCIA_LABEL, formatarCPF, usePreferencia } from '@/lib/pendencias'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/components/ui/use-toast'
 
@@ -45,6 +49,7 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
   const [obsVisita, setObsVisita] = useState('')
   const [savingVisita, setSavingVisita] = useState(false)
   const [loadingDetails, setLoadingDetails] = useState(false)
+  const [ocultarSensiveis, setOcultarSensiveis] = usePreferencia('membros:ocultarSensiveis', true)
 
   // Busca dados completos (familiares + historicos) ao abrir
   useEffect(() => {
@@ -181,17 +186,44 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
     icon: React.ElementType | null; label: string; value: string; href?: string
   }[]
 
+  const pendencias = pendenciasCadastro(membro)
+
+  // Documentos pessoais (valores sensíveis — podem ser borrados)
+  const docRows: { label: string; value: string; obrigatorio?: boolean }[] = [
+    { label: 'CPF', value: formatarCPF(membro.cpf), obrigatorio: !isVisitante },
+    {
+      label: 'RG',
+      value: [
+        membro.identidade,
+        membro.orgao_expedidor,
+        membro.data_expedicao && `exp. ${formatarData(membro.data_expedicao)}`,
+      ].filter(Boolean).join(' · '),
+    },
+    {
+      label: 'Título de eleitor',
+      value: [
+        membro.titulo_eleitor,
+        membro.titulo_eleitor_zona && `Zona ${membro.titulo_eleitor_zona}`,
+        membro.titulo_eleitor_secao && `Seção ${membro.titulo_eleitor_secao}`,
+      ].filter(Boolean).join(' · '),
+    },
+    { label: 'CNH', value: membro.carteira_motorista || '' },
+    { label: 'Reservista', value: membro.reservista || '' },
+    { label: 'Certidão', value: membro.cert_nascimento_casamento || '' },
+    { label: 'Tipo sanguíneo', value: membro.tipo_sanguineo || '' },
+  ].filter(d => d.value || d.obrigatorio)
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="pr-8 leading-snug">{membro.nome}</DialogTitle>
+      <DialogContent className="flex flex-col gap-0 p-0 w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[88vh] overflow-hidden rounded-lg">
+        <DialogHeader className="px-5 sm:px-6 pt-5 sm:pt-6 pb-3 text-left">
+          <DialogTitle className="pr-8 leading-snug break-words">{membro.nome}</DialogTitle>
           {membro.conhecido_como && (
             <DialogDescription>Conhecido como: &quot;{membro.conhecido_como}&quot;</DialogDescription>
           )}
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5 sm:px-6 pb-4 space-y-4">
           {/* Badges */}
           <div className="flex flex-wrap gap-1.5">
             <span className={cn(
@@ -217,7 +249,7 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
                 return (
                   <a key={i} href={row.href} className="flex items-start gap-2 text-sm hover:text-primary transition-colors">
                     {Icon ? <Icon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" /> : <div className="w-4 shrink-0" />}
-                    <div>
+                    <div className="min-w-0 break-words">
                       <span className="text-muted-foreground text-xs">{row.label}: </span>
                       <span className="font-medium">{row.value}</span>
                     </div>
@@ -227,7 +259,7 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
               return (
                 <div key={i} className="flex items-start gap-2 text-sm">
                   {Icon ? <Icon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" /> : <div className="w-4 shrink-0" />}
-                  <div>
+                  <div className="min-w-0 break-words">
                     <span className="text-muted-foreground text-xs">{row.label}: </span>
                     <span className="font-medium">{row.value}</span>
                   </div>
@@ -235,6 +267,60 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
               )
             })}
           </div>
+
+          {/* Pendências de cadastro */}
+          {pendencias.length > 0 && (
+            <div className="flex items-start gap-2 rounded-md border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-px" />
+              <span className="min-w-0">
+                <span className="font-semibold">Falta cadastrar:</span>{' '}
+                {pendencias.map(p => PENDENCIA_LABEL[p]).join(', ')}
+              </span>
+            </div>
+          )}
+
+          {/* Documentos pessoais */}
+          {docRows.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                  <Contact className="h-3.5 w-3.5" /> Documentos
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOcultarSensiveis(!ocultarSensiveis)}
+                  className="flex items-center gap-1 rounded-md px-2 h-7 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                  title={ocultarSensiveis ? 'Mostrar valores' : 'Ocultar valores'}
+                  aria-pressed={!ocultarSensiveis}
+                >
+                  {ocultarSensiveis ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  {ocultarSensiveis ? 'Mostrar' : 'Ocultar'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-muted/20 p-3">
+                {docRows.map(d => (
+                  <div key={d.label} className="min-w-0">
+                    <span className="text-xs text-muted-foreground block">{d.label}</span>
+                    {d.value ? (
+                      <span
+                        className={cn(
+                          'text-sm font-medium break-words inline-block transition-[filter] duration-200',
+                          ocultarSensiveis && 'blur-[6px] select-none',
+                        )}
+                        aria-hidden={ocultarSensiveis}
+                      >
+                        {d.value}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Não informado
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Departamentos */}
           {membro.departamentos_info && membro.departamentos_info.length > 0 && (
@@ -262,21 +348,28 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
               </p>
               <div className="space-y-1">
                 {familiares.map((f, i) => (
-                  <div key={i} className="flex items-center gap-2 text-sm">
-                    <Heart className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <span className="text-muted-foreground text-xs w-[5.5rem] shrink-0">{f.parentesco}:</span>
-                    <span className="font-medium truncate">{f.nome}</span>
-                    {f.data_nascimento && (() => {
-                      const idadeFam = calcularIdade(f.data_nascimento!)
-                      return (
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          · {formatarData(f.data_nascimento!)}{idadeFam !== null ? ` (${idadeFam}a)` : ''}
-                        </span>
-                      )
-                    })()}
-                    {f.membro_vinculado_id && (
-                      <span className="ml-auto text-xs text-emerald-600 dark:text-emerald-400 shrink-0">cadastrado</span>
-                    )}
+                  <div key={i} className="flex items-start gap-2 text-sm min-w-0">
+                    <Heart className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-1" />
+                    <span className="text-muted-foreground text-xs w-[4.75rem] shrink-0 mt-0.5">{f.parentesco}:</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-medium truncate">{f.nome}</span>
+                        {f.membro_vinculado_id && (
+                          <span title="Cadastrado no sistema" className="shrink-0">
+                            <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span className="sr-only">cadastrado</span>
+                          </span>
+                        )}
+                      </div>
+                      {f.data_nascimento && (() => {
+                        const idadeFam = calcularIdade(f.data_nascimento!)
+                        return (
+                          <span className="text-xs text-muted-foreground block">
+                            {formatarData(f.data_nascimento!)}{idadeFam !== null ? ` (${idadeFam} anos)` : ''}
+                          </span>
+                        )
+                      })()}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -451,7 +544,7 @@ export function MemberViewModal({ membro, open, onClose, onEdit, onVisitaRegistr
           )}
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2">
+        <DialogFooter className="flex-col sm:flex-row gap-2 sm:space-x-0 border-t px-5 sm:px-6 py-3 bg-background">
           <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">
             Fechar
           </Button>

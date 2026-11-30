@@ -15,8 +15,9 @@ import { ExportModal } from '@/components/membros/ExportModal'
 import { SaidaModal } from '@/components/membros/SaidaModal'
 import {
   Loader2, Plus, Search, Pencil, Trash2, Eye, UserPlus, Download, Phone, Church, UserX, UserCheck,
-  Inbox, ChevronDown, ChevronUp, Check, X,
+  Inbox, ChevronDown, ChevronUp, Check, X, AlertTriangle,
 } from 'lucide-react'
+import { pendenciasCadastro, PENDENCIA_LABEL, usePreferencia } from '@/lib/pendencias'
 import { calcularIdade, cn, formatarData } from '@/lib/utils'
 import { getCargoStyle, getDeptBadgeStyle, CARGOS_ECLESIASTICOS, TIPO_STYLE, ESTADO_CIVIL_ABREV } from '@/lib/constants'
 
@@ -103,6 +104,13 @@ export default function MembrosPage() {
   const [exportModal, setExportModal] = useState(false)
   const [saidaMembro, setSaidaMembro] = useState<{ id: number; nome: string } | null>(null)
   const searchTimer = useRef<ReturnType<typeof setTimeout>>()
+  const [mostrarPendencias, setMostrarPendencias] = usePreferencia('membros:mostrarPendencias', true)
+  const [somentePendentes, setSomentePendentes] = useState(false)
+
+  const totalComPendencia = membros.filter(m => pendenciasCadastro(m).length > 0).length
+  const membrosVisiveis = mostrarPendencias && somentePendentes
+    ? membros.filter(m => pendenciasCadastro(m).length > 0)
+    : membros
 
   const loadMembros = useCallback(async (silent = false) => {
     if (!token) return
@@ -225,7 +233,7 @@ export default function MembrosPage() {
         <div>
           <h1 className="text-2xl font-bold">Membros</h1>
           <p className="text-sm text-muted-foreground">
-            {loading ? 'Carregando...' : `${membros.length} resultado${membros.length !== 1 ? 's' : ''}`}
+            {loading ? 'Carregando...' : `${membrosVisiveis.length} resultado${membrosVisiveis.length !== 1 ? 's' : ''}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -399,6 +407,33 @@ export default function MembrosPage() {
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-500 inline-block" />Membro</span>
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" />Congregado</span>
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-amber-500 inline-block" />Visitante</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:ml-auto">
+          <label className="flex items-center gap-1.5 cursor-pointer select-none hover:text-foreground transition-colors">
+            <input
+              type="checkbox"
+              checked={mostrarPendencias}
+              onChange={e => { setMostrarPendencias(e.target.checked); if (!e.target.checked) setSomentePendentes(false) }}
+              className="h-3.5 w-3.5 accent-amber-500 cursor-pointer"
+            />
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+            Mostrar dados faltando
+          </label>
+          {mostrarPendencias && !loading && totalComPendencia > 0 && (
+            <button
+              type="button"
+              onClick={() => setSomentePendentes(!somentePendentes)}
+              className={cn(
+                'rounded-full border px-2 py-0.5 transition-colors',
+                somentePendentes
+                  ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10',
+              )}
+              title="Filtrar só quem tem dados faltando (CPF, nascimento, casamento)"
+            >
+              {somentePendentes ? '✓ ' : ''}{totalComPendencia} com dados faltando
+            </button>
+          )}
+        </span>
       </div>
 
       {/* Lista */}
@@ -406,7 +441,7 @@ export default function MembrosPage() {
         <div className="flex justify-center py-16">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      ) : membros.length === 0 ? (
+      ) : membrosVisiveis.length === 0 ? (
         <Card>
           <CardContent className="py-16 text-center">
             <p className="text-muted-foreground">Nenhum membro encontrado.</p>
@@ -417,7 +452,8 @@ export default function MembrosPage() {
         </Card>
       ) : (
         <div className="grid gap-2">
-          {membros.map(m => {
+          {membrosVisiveis.map(m => {
+            const pendencias = mostrarPendencias ? pendenciasCadastro(m) : []
             const idade = calcularIdade(m.data_nascimento || null)
             const tipoStyle = TIPO_STYLE[m.tipo_participante] || { card: '', avatar: 'bg-primary/10 dark:bg-primary/20 text-primary' }
             const inativo = m.ativo === false
@@ -480,6 +516,16 @@ export default function MembrosPage() {
                           <Badge variant="outline" className="text-xs h-5 text-muted-foreground">
                             {ESTADO_CIVIL_ABREV[m.estado_civil] ?? m.estado_civil}
                           </Badge>
+                        )}
+                        {pendencias.length > 0 && (
+                          <span
+                            className="inline-flex items-center gap-1 h-5 rounded-md border border-amber-400/60 bg-amber-500/10 px-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+                            title={`Falta cadastrar: ${pendencias.map(p => PENDENCIA_LABEL[p]).join(', ')}`}
+                          >
+                            <AlertTriangle className="h-3 w-3 shrink-0" />
+                            <span className="sr-only">Falta: </span>
+                            {pendencias.map(p => PENDENCIA_LABEL[p]).join(' · ')}
+                          </span>
                         )}
                       </div>
 
