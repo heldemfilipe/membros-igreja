@@ -107,6 +107,21 @@ export default function MembrosPage() {
   const [mostrarPendencias, setMostrarPendencias] = usePreferencia('membros:mostrarPendencias', true)
   const [somentePendentes, setSomentePendentes] = useState(false)
 
+  // Departamentos da congregação escolhida (seletor global do menu ou filtro local)
+  const congSelecionada = filtroCongregacao
+    ? filtroCongregacao
+    : filterCongregacao && filterCongregacao !== 'sem' ? Number(filterCongregacao) : null
+  const departamentosFiltro = congSelecionada
+    ? departamentos.filter(d => d.congregacao_id === congSelecionada)
+    : departamentos
+
+  // Se o departamento escolhido não é da congregação nova, limpa o filtro
+  useEffect(() => {
+    if (filterDept && departamentos.length > 0 && !departamentosFiltro.some(d => String(d.id) === filterDept)) {
+      setFilterDept('')
+    }
+  }, [filterDept, departamentos, departamentosFiltro])
+
   const totalComPendencia = membros.filter(m => pendenciasCadastro(m).length > 0).length
   const membrosVisiveis = mostrarPendencias && somentePendentes
     ? membros.filter(m => pendenciasCadastro(m).length > 0)
@@ -371,8 +386,10 @@ export default function MembrosPage() {
           className="h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         >
           <option value="">Todos os departamentos</option>
-          {departamentos.map(d => (
-            <option key={d.id} value={String(d.id)}>{d.nome}</option>
+          {departamentosFiltro.map(d => (
+            <option key={d.id} value={String(d.id)}>
+              {d.nome}{!congSelecionada && d.congregacao_nome ? ` · ${d.congregacao_nome}` : ''}
+            </option>
           ))}
         </select>
 
